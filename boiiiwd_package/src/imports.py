@@ -21,8 +21,9 @@ import ujson as json
 import psutil
 import requests
 import socket
-import winreg
 import ctypes
+if os.name == 'nt':
+    import winreg
 import shlex
 from bs4 import BeautifulSoup
 
@@ -34,7 +35,7 @@ from .CTkListbox.ctk_listbox import CTkListbox
 from .CTkToolTip.ctk_tooltip import CTkToolTip
 
 # winpty, sorry to my linux friends, blame Steamcmd for their awful output buffering
-from src.winpty_patch import PtyProcess, PatchedPtyProcess
+# from src.winpty_patch import PtyProcess, PatchedPtyProcess
 
 if getattr(sys, 'frozen', False):
     # If the application is run as a bundle, the PyInstaller bootloader

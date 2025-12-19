@@ -926,15 +926,20 @@ class BOIIIWD(ctk.CTk):
         self.progress_text.configure(text="0%")
         self.progress_bar.set(0.0)
 
-    def process_output_reader(self, process: PatchedPtyProcess):
+    def process_output_reader(self, process):
+        # Reads one line from the subprocess stdout
         try:
-            buff = process.nb_read()
-            return buff
-        except EOFError as e:
-            print(f"[{get_current_datetime()}] [Logs] error reading process output: {e}")
-            try: process.kill()
-            except: kill_steamcmd()
-            return "EOFError"
+            # Check if process is still running
+            if process.poll() is not None:
+                return "EOFError"
+
+            # Read a line (blocking is okay here if we use bufsize=1)
+            line = process.stdout.readline()
+
+            if not line:
+                return ""
+
+            return line.strip()
         except Exception as e:
             print(f"[{get_current_datetime()}] [Logs] error reading process output: {e}")
             return ""
@@ -986,11 +991,19 @@ class BOIIIWD(ctk.CTk):
             while not os.path.exists(map_folder) and not self.settings_tab.stopped:
                 steamcmd_restared_counter += 1
                 print(f'[{get_current_datetime()}] [Logs] attempting : steamcmd.exe {command}')
-                full_command = f'"{steamcmd_path}\\steamcmd.exe" {command}'
-                command_args = shlex.split(full_command)
-                process = PtyProcess.spawn(command_args)
-
-                if process.isalive() is False:
+                # Ensure steamcmd_path points to the 'steamcmd.sh' script or binary
+                steamcmd_exe = os.path.join(steamcmd_path, "steamcmd.sh")
+                full_command = [steamcmd_exe] + shlex.split(command)                command_args = shlex.split(full_command)
+                process = subprocess.Popen(
+                    full_command,
+                    stdin=subprocess.PIPE,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    text=True,
+                    bufsize=1, # Line buffered
+                    universal_newlines=True
+                )
+                if process.poll() is not None:
                     continue
 
                 #wait for process
@@ -1005,7 +1018,7 @@ class BOIIIWD(ctk.CTk):
                             show_message("SteamCMD Error", login_check, icon="cancel")
                             self.stop_download()
                             return
-                    if process.isalive() is False:
+                    if process.poll() is not None:
                         break
                     if not self.is_downloading:
                         if self.check_if_steamcmd_updating(steamcmd_bootstrap_logs):
@@ -1061,8 +1074,15 @@ class BOIIIWD(ctk.CTk):
             print(f'[{get_current_datetime()}] [Logs] attempting : steamcmd.exe {command}')
             full_command = f'"{steamcmd_path}\\steamcmd.exe" {command}'
             command_args = shlex.split(full_command)
-            process = PtyProcess.spawn(command_args)
-
+            process = subprocess.Popen(
+                full_command,
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                bufsize=1, # Line buffered
+                universal_newlines=True
+            )
             #wait for process
             while True:
                 buff = self.process_output_reader(process)
@@ -1075,7 +1095,7 @@ class BOIIIWD(ctk.CTk):
                         show_message("SteamCMD Error", login_check, icon="cancel")
                         self.stop_download()
                         return
-                if process.isalive() is False:
+                if process.poll() is not None:
                     break
                 if not self.is_downloading:
                     if self.check_if_steamcmd_updating(steamcmd_bootstrap_logs):
